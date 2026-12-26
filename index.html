@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <title>تنزيل نبض المركبة</title>
+  <style>
+    :root { color-scheme:light dark; --base:#f2f7f6; --ink:#101315; --muted:#425556; --accent:#14634f; --on:#fff }
+    @media (prefers-color-scheme:dark) {
+      :root { --base:#101315; --ink:#f2f7f6; --muted:#b6c2c6; --accent:#72e9c0; --on:#101315 }
+    }
+    * { box-sizing:border-box }
+    body { margin:0; display:grid; min-height:100vh; min-height:100svh; place-items:center; padding:22px; background:var(--base); color:var(--ink); font:20px/1.55 system-ui,sans-serif }
+    main { width:100%; max-width:460px; text-align:center }
+    h1 { margin:0; font-size:36px; font-size:clamp(32px,5vw,44px) }
+    p { margin:8px 0 22px; color:var(--muted) }
+    a { display:inline-block; padding:12px; color:var(--accent); text-underline-offset:5px; font-size:18px }
+    a:focus { outline:3px solid var(--ink); outline-offset:4px }
+    a:active { transform:scale(.98) }
+    #download { display:block; background:var(--accent); border-radius:12px; color:var(--on); text-decoration:none; font-size:23px; font-weight:700; padding:15px; margin:6px auto 10px }
+    [hidden], #download[hidden] { display:none }
+    #version { font-size:19px; font-variant-numeric:tabular-nums; color:var(--accent) }
+    @media (hover:hover) and (pointer:fine) { a:hover { text-decoration-thickness:2px } #download:hover { filter:brightness(.92) } }
+    @media (prefers-reduced-motion:no-preference) { a { transition:transform 130ms ease-out } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>نبض المركبة</h1>
+    <div id="version" dir="ltr" hidden></div>
+    <p id="status" role="status">جارٍ البحث عن أحدث إصدار…</p>
+    <a id="download" hidden>تنزيل ملف <bdi>APK</bdi></a>
+    <noscript>افتح قائمة الإصدارات لتنزيل الملف يدويًا.</noscript>
+    <a href="https://github.com/HamzaElshazli/vehicle-pulse-apk/releases">كل الإصدارات على GitHub</a>
+  </main>
+  <script>
+    (function () {
+      'use strict';
+      var repo = 'HamzaElshazli/vehicle-pulse-apk';
+      var status = document.getElementById('status');
+      var info = document.getElementById('version');
+      var button = document.getElementById('download');
+      function failed() {
+        status.textContent = 'تعذّر جلب الإصدار. حدّث الصفحة أو افتح قائمة الإصدارات.';
+      }
+      function newer(a, b) {
+        for (var i = 0; i < 3; i++) {
+          if (+a[i] !== +b[i]) return +a[i] > +b[i];
+        }
+        return false;
+      }
+      // The public Android channel includes prereleases. Match its numeric tags and exact APK names.
+      var request = new XMLHttpRequest();
+      request.open('GET', 'https://api.github.com/repos/' + repo + '/releases?per_page=100');
+      request.responseType = 'json';
+      request.timeout = 15000;
+      request.onerror = request.ontimeout = failed;
+      request.onload = function () {
+        if (request.status !== 200 || !Array.isArray(request.response)) return failed();
+        var latest;
+        request.response.forEach(function (release) {
+          if (!release || release.draft !== false || !release.published_at || !Array.isArray(release.assets)) return;
+          var tag = release.tag_name;
+          if (typeof tag !== 'string' || !/^v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$/.test(tag)) return;
+          var version = tag.slice(1);
+          var parts = version.split('.');
+          if (latest && !newer(parts, latest.parts)) return;
+          var filename = 'VehiclePulse-' + version + '-arm64.apk';
+          var url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + filename;
+          var asset = release.assets.find(function (a) {
+            return a && a.name === filename && a.state === 'uploaded' && a.browser_download_url === url &&
+                   a.size > 0 && a.size <= 268435456 && /^sha256:[a-f0-9]{64}$/i.test(a.digest);
+          });
+          if (asset) latest = { version:version, parts:parts, url:url, size:asset.size };
+        });
+        if (!latest) return failed();
+        info.textContent = latest.version + ' · ARM64 · ' + (latest.size / 1000000).toFixed(1) + ' MB';
+        info.hidden = false;
+        status.textContent = 'إذا ما بدأ التنزيل تلقائيًا، اضغط الزر أدناه.';
+        button.href = latest.url;
+        button.hidden = false;
+        if (window.top === window.self) window.location.replace(latest.url);
+      };
+      request.send();
+    })();
+  </script>
+</body>
+</html>
